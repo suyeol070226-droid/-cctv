@@ -122,7 +122,7 @@ async def monitor():
 
             try:
                 current_game = await get_game(session)
-
+                print(f"[Steam 확인] 현재 게임: {current_game}")
                 # 최초 조회: 현재 게임 상태 저장
                 if not initialized:
 
