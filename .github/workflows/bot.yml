@@ -3,28 +3,45 @@ name: Steam Game Notifier
 
 on:
   schedule:
-    # 한국 시간 오후 8시 (UTC 11시)
+    # 한국 시간 오후 8시
     - cron: '0 11 * * *'
 
-    # 한국 시간 오전 2시 (UTC 17시)
-    - cron: '0 17 * * *'
+    # 한국 시간 오후 11시
+    - cron: '0 14 * * *'
 
+    # 한국 시간 오전 2시
+    - cron: '0 17 * * *'
 jobs:
   evening:
     if: github.event.schedule == '0 11 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 180
 
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Start Steam Bot
+        env:
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
+          STEAM_ID: ${{ secrets.STEAM_ID }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
+        run: python main.py
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
+  night:
+    if: github.event.schedule == '0 14 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
 
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
       - name: Start Steam Bot
         env:
           STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
@@ -40,14 +57,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
+      - run: pip install -r requirements.txt
       - name: Start Steam Bot
         env:
           STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
