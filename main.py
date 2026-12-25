@@ -18,6 +18,8 @@ DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID")
 
 POLL_INTERVAL = 60
+
+# GitHub Actions에서 실행 시간을 전달받음
 RUN_DURATION = int(
     os.getenv("RUN_DURATION_SECONDS", 24 * 60 * 60)
 )
@@ -64,11 +66,19 @@ async def get_game(session):
 
     if not players:
         raise RuntimeError(
-            "친구의 스팀 정보를 가져오지 못했습니다. "
-            "프로필 공개 설정과 Steam API 키를 확인하세요."
+            "Steam 플레이어 정보를 가져오지 못했습니다. "
+            "Steam ID와 API 키를 확인하세요."
         )
 
-    return players[0].get("gameextrainfo")
+    player = players[0]
+
+    print("=====================================")
+    print("Steam 닉네임:", player.get("personaname"))
+    print("Steam 상태:", player.get("personastate"))
+    print("게임 정보:", player.get("gameextrainfo"))
+    print("=====================================")
+
+    return player.get("gameextrainfo")
 
 
 # =====================================
@@ -94,11 +104,12 @@ async def notify(title, description, color):
 
     await channel.send(embed=embed)
 
+    print("디스코드 알림 전송 성공:", title)
+
 
 # =====================================
 # 친구 게임 상태 감시
 # =====================================
-
 
 async def monitor():
 
@@ -109,33 +120,57 @@ async def monitor():
 
     timeout = aiohttp.ClientTimeout(total=20)
 
+    print("Steam 게임 감시 시작!")
+
     async with aiohttp.ClientSession(
         timeout=timeout
     ) as session:
 
         while not bot.is_closed():
 
-            if asyncio.get_running_loop().time() - start_time >= RUN_DURATION:
+            elapsed = (
+                asyncio.get_running_loop().time()
+                - start_time
+            )
+
+            if elapsed >= RUN_DURATION:
+
                 print("감시 시간 종료")
+
                 await bot.close()
                 return
 
             try:
+
                 current_game = await get_game(session)
-                print(f"[Steam 확인] 현재 게임: {current_game}")
-                # 최초 조회: 현재 게임 상태 저장
+
+                print(
+                    f"[Steam 확인] 현재 게임: {current_game}"
+                )
+
+                # 최초 실행
                 if not initialized:
 
                     previous_game = current_game
                     initialized = True
 
                     if current_game:
-                        print(f"현재 플레이 중: {current_game}")
+
+                        await notify(
+                            "🎮 현재 플레이 중인 게임",
+                            f"친구가 현재 **{current_game}** 게임을 플레이하고 있습니다!",
+                            discord.Color.green()
+                        )
+
                     else:
+
                         print("현재 플레이 중인 게임 없음")
 
                 # 게임 시작
-                elif previous_game is None and current_game is not None:
+                elif (
+                    previous_game is None
+                    and current_game is not None
+                ):
 
                     await notify(
                         "🎮 게임 시작!",
@@ -143,10 +178,13 @@ async def monitor():
                         discord.Color.green()
                     )
 
-                    print(f"게임 시작: {current_game}")
+                    print("게임 시작:", current_game)
 
                 # 게임 종료
-                elif previous_game is not None and current_game is None:
+                elif (
+                    previous_game is not None
+                    and current_game is None
+                ):
 
                     await notify(
                         "🛑 게임 종료!",
@@ -154,9 +192,9 @@ async def monitor():
                         discord.Color.red()
                     )
 
-                    print(f"게임 종료: {previous_game}")
+                    print("게임 종료:", previous_game)
 
-                # 다른 게임으로 변경
+                # 게임 변경
                 elif (
                     previous_game is not None
                     and current_game is not None
@@ -169,17 +207,28 @@ async def monitor():
                         discord.Color.blue()
                     )
 
-                    print(f"게임 변경: {previous_game} -> {current_game}")
+                    print(
+                        "게임 변경:",
+                        previous_game,
+                        "->",
+                        current_game
+                    )
 
                 previous_game = current_game
 
             except asyncio.CancelledError:
+
                 raise
 
             except Exception as error:
-                print("스팀 조회 오류:", repr(error))
+
+                print(
+                    "스팀 조회 오류:",
+                    repr(error)
+                )
 
             await asyncio.sleep(POLL_INTERVAL)
+
 
 # =====================================
 # 디스코드 봇 접속
@@ -204,11 +253,12 @@ async def on_ready():
             discord.Color.green()
         )
 
-        print("디스코드 테스트 메시지 전송 성공!")
-
     except Exception as error:
 
-        print("디스코드 메시지 전송 실패:", repr(error))
+        print(
+            "디스코드 메시지 전송 실패:",
+            repr(error)
+        )
 
     # 중복 감시 방지
     if monitor_task is None or monitor_task.done():
@@ -230,7 +280,7 @@ if not all([
 ]):
 
     raise RuntimeError(
-        ".env 파일의 설정을 확인하세요."
+        ".env 파일 또는 GitHub Secrets 설정을 확인하세요."
     )
 
 try:
