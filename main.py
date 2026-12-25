@@ -18,7 +18,9 @@ DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID")
 
 POLL_INTERVAL = 60
-RUN_DURATION = 24 * 60 * 60
+RUN_DURATION = int(
+    os.getenv("RUN_DURATION_SECONDS", 24 * 60 * 60)
+)
 
 # =====================================
 # 디스코드 봇 설정
