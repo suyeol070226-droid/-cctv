@@ -2,29 +2,53 @@
 name: Steam Game Notifier
 
 on:
-  workflow_dispatch:
-
   schedule:
-    - cron: '0 */6 * * *'
+    # 한국 시간 오후 8시 (UTC 11시)
+    - cron: '0 11 * * *'
+
+    # 한국 시간 오전 2시 (UTC 17시)
+    - cron: '0 17 * * *'
 
 jobs:
-  run-bot:
+  evening:
+    if: github.event.schedule == '0 11 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 360
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Steam Bot
+      - name: Start Steam Bot
+        env:
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
+          STEAM_ID: ${{ secrets.STEAM_ID }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
+        run: python main.py
+
+  morning:
+    if: github.event.schedule == '0 17 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Start Steam Bot
         env:
           STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
           STEAM_ID: ${{ secrets.STEAM_ID }}
