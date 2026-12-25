@@ -17,7 +17,7 @@ STEAM_ID = os.getenv("STEAM_ID")
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID")
 
-POLL_INTERVAL = 600
+POLL_INTERVAL = 60
 RUN_DURATION = 24 * 60 * 60
 
 # =====================================
