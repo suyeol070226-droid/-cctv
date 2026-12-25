@@ -99,6 +99,7 @@ async def notify(title, description, color):
 # 친구 게임 상태 감시
 # =====================================
 
+
 async def monitor():
 
     global previous_game
@@ -115,14 +116,62 @@ async def monitor():
         while not bot.is_closed():
 
             if asyncio.get_running_loop().time() - start_time >= RUN_DURATION:
-                print("24시간 감시 종료")
+                print("감시 시간 종료")
                 await bot.close()
                 return
 
             try:
                 current_game = await get_game(session)
 
-                # 기존 상태 확인 및 알림 코드 그대로 유지
+                # 최초 조회: 현재 게임 상태 저장
+                if not initialized:
+
+                    previous_game = current_game
+                    initialized = True
+
+                    if current_game:
+                        print(f"현재 플레이 중: {current_game}")
+                    else:
+                        print("현재 플레이 중인 게임 없음")
+
+                # 게임 시작
+                elif previous_game is None and current_game is not None:
+
+                    await notify(
+                        "🎮 게임 시작!",
+                        f"친구가 **{current_game}** 게임을 시작했습니다!",
+                        discord.Color.green()
+                    )
+
+                    print(f"게임 시작: {current_game}")
+
+                # 게임 종료
+                elif previous_game is not None and current_game is None:
+
+                    await notify(
+                        "🛑 게임 종료!",
+                        f"친구가 **{previous_game}** 게임을 종료했습니다.",
+                        discord.Color.red()
+                    )
+
+                    print(f"게임 종료: {previous_game}")
+
+                # 다른 게임으로 변경
+                elif (
+                    previous_game is not None
+                    and current_game is not None
+                    and previous_game != current_game
+                ):
+
+                    await notify(
+                        "🔄 게임 변경!",
+                        f"**{previous_game}** → **{current_game}**",
+                        discord.Color.blue()
+                    )
+
+                    print(f"게임 변경: {previous_game} -> {current_game}")
+
+                previous_game = current_game
 
             except asyncio.CancelledError:
                 raise
