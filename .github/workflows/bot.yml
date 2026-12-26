@@ -4,16 +4,16 @@ name: Steam Game Notifier
 on:
   schedule:
     # 한국 시간 오후 7시 (UTC 10시)
-    - cron: '0 10 * * *'
+    - cron: '0 9 * * *'
 
     # 한국 시간 오후 10시 (UTC 13시)
-    - cron: '0 13 * * *'
+    - cron: '0 12 * * *'
 
     # 한국 시간 다음 날 오전 1시 (UTC 16시)
-    - cron: '0 16 * * *'
+    - cron: '0 15 * * *'
 
     # 한국 시간 다음 날 오전 4시 (UTC 19시)
-    - cron: '0 19 * * *'
+    - cron: '0 18 * * *'
 
 concurrency:
   group: steam-game-notifier
@@ -24,7 +24,7 @@ jobs:
   evening:
     if: github.event.schedule == '0 10 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 185
+    timeout-minutes: 200
 
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +44,7 @@ jobs:
   night:
     if: github.event.schedule == '0 13 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 185
+    timeout-minutes: 200
 
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +64,7 @@ jobs:
   midnight:
     if: github.event.schedule == '0 16 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 185
+    timeout-minutes: 200
 
     steps:
       - uses: actions/checkout@v4
@@ -84,7 +84,7 @@ jobs:
   morning:
     if: github.event.schedule == '0 19 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 125
+    timeout-minutes: 200
 
     steps:
       - uses: actions/checkout@v4
