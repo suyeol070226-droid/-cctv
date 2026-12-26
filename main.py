@@ -7,7 +7,7 @@ import discord
 from dotenv import load_dotenv
 
 # =====================================
-# 설정 불러오기
+# 1. 환경변수 설정
 # =====================================
 
 load_dotenv()
@@ -19,13 +19,12 @@ CHANNEL_ID = os.getenv("DISCORD_CHANNEL_ID")
 
 POLL_INTERVAL = 60
 
-# GitHub Actions에서 실행 시간을 전달받음
 RUN_DURATION = int(
-    os.getenv("RUN_DURATION_SECONDS", 24 * 60 * 60)
+    os.getenv("RUN_DURATION_SECONDS", "10800")
 )
 
 # =====================================
-# 디스코드 봇 설정
+# 2. Discord 봇 설정
 # =====================================
 
 intents = discord.Intents.default()
@@ -35,10 +34,11 @@ bot = discord.Client(intents=intents)
 previous_game = None
 initialized = False
 monitor_task = None
+connection_notified = False
 
 
 # =====================================
-# 스팀 게임 정보 가져오기
+# 3. Steam 게임 정보 가져오기
 # =====================================
 
 async def get_game(session):
@@ -67,22 +67,22 @@ async def get_game(session):
     if not players:
         raise RuntimeError(
             "Steam 플레이어 정보를 가져오지 못했습니다. "
-            "Steam ID와 API 키를 확인하세요."
+            "Steam ID와 API 키 및 프로필 공개 설정을 확인하세요."
         )
 
     player = players[0]
 
-    print("=====================================")
+    print("-------------------------------------")
     print("Steam 닉네임:", player.get("personaname"))
     print("Steam 상태:", player.get("personastate"))
     print("게임 정보:", player.get("gameextrainfo"))
-    print("=====================================")
+    print("-------------------------------------")
 
     return player.get("gameextrainfo")
 
 
 # =====================================
-# 디스코드 메시지 보내기
+# 4. Discord 메시지 보내기
 # =====================================
 
 async def notify(title, description, color):
@@ -104,11 +104,11 @@ async def notify(title, description, color):
 
     await channel.send(embed=embed)
 
-    print("디스코드 알림 전송 성공:", title)
+    print("Discord 알림 전송 성공:", title)
 
 
 # =====================================
-# 친구 게임 상태 감시
+# 5. Steam 게임 상태 감시
 # =====================================
 
 async def monitor():
@@ -116,11 +116,16 @@ async def monitor():
     global previous_game
     global initialized
 
-    start_time = asyncio.get_running_loop().time()
+    loop = asyncio.get_running_loop()
+
+    start_time = loop.time()
 
     timeout = aiohttp.ClientTimeout(total=20)
 
+    print("=====================================")
     print("Steam 게임 감시 시작!")
+    print("감시 시간:", RUN_DURATION, "초")
+    print("=====================================")
 
     async with aiohttp.ClientSession(
         timeout=timeout
@@ -128,24 +133,19 @@ async def monitor():
 
         while not bot.is_closed():
 
-            elapsed = (
-                asyncio.get_running_loop().time()
-                - start_time
-            )
+            elapsed = loop.time() - start_time
+            remaining = RUN_DURATION - elapsed
 
-            if elapsed >= RUN_DURATION:
-
-                print("감시 시간 종료")
-
-                await bot.close()
-                return
+            if remaining <= 0:
+                break
 
             try:
 
                 current_game = await get_game(session)
 
                 print(
-                    f"[Steam 확인] 현재 게임: {current_game}"
+                    "[Steam 확인] 현재 게임:",
+                    current_game
                 )
 
                 # 최초 실행
@@ -217,50 +217,67 @@ async def monitor():
                 previous_game = current_game
 
             except asyncio.CancelledError:
-
                 raise
 
             except Exception as error:
 
                 print(
-                    "스팀 조회 오류:",
+                    "Steam 조회 오류:",
                     repr(error)
                 )
 
-            await asyncio.sleep(POLL_INTERVAL)
+            # 남은 시간보다 길게 대기하지 않음
+            elapsed = loop.time() - start_time
+            remaining = RUN_DURATION - elapsed
+
+            if remaining > 0:
+                await asyncio.sleep(
+                    min(POLL_INTERVAL, remaining)
+                )
+
+    print("=====================================")
+    print("Steam 게임 감시 종료")
+    print("=====================================")
+
+    await bot.close()
 
 
 # =====================================
-# 디스코드 봇 접속
+# 6. Discord 봇 접속
 # =====================================
 
 @bot.event
 async def on_ready():
 
     global monitor_task
+    global connection_notified
 
-    print("=" * 40)
-    print("디스코드 봇 접속 성공!")
+    print("=====================================")
+    print("Discord 봇 접속 성공!")
     print("봇 이름:", bot.user)
-    print("=" * 40)
+    print("=====================================")
 
-    # 연결 테스트 메시지
-    try:
+    # 연결 테스트 메시지 중복 방지
+    if not connection_notified:
 
-        await notify(
-            "✅ 봇 연결 테스트 성공!",
-            "Steam Game Notifier가 정상적으로 연결되었습니다.",
-            discord.Color.green()
-        )
+        try:
 
-    except Exception as error:
+            await notify(
+                "✅ 봇 연결 테스트 성공!",
+                "Steam Game Notifier가 정상적으로 연결되었습니다.",
+                discord.Color.green()
+            )
 
-        print(
-            "디스코드 메시지 전송 실패:",
-            repr(error)
-        )
+            connection_notified = True
 
-    # 중복 감시 방지
+        except Exception as error:
+
+            print(
+                "Discord 메시지 전송 실패:",
+                repr(error)
+            )
+
+    # 감시 작업 중복 실행 방지
     if monitor_task is None or monitor_task.done():
 
         monitor_task = asyncio.create_task(
@@ -269,7 +286,7 @@ async def on_ready():
 
 
 # =====================================
-# 설정 확인 및 봇 실행
+# 7. 설정 확인
 # =====================================
 
 if not all([
@@ -280,7 +297,7 @@ if not all([
 ]):
 
     raise RuntimeError(
-        ".env 파일 또는 GitHub Secrets 설정을 확인하세요."
+        "환경변수 또는 GitHub Secrets 설정을 확인하세요."
     )
 
 try:
@@ -292,6 +309,11 @@ except ValueError:
     raise RuntimeError(
         "DISCORD_CHANNEL_ID는 숫자여야 합니다."
     )
+
+
+# =====================================
+# 8. 봇 실행
+# =====================================
 
 print("Steam Game Notifier 시작!")
 
